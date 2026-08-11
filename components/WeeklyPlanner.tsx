@@ -12,6 +12,7 @@ interface WeeklyPlannerProps {
   householdSize: number;
   onUpdatePlan: (day: string, recipeIds: string[]) => void;
   onMoveRecipe: (fromDay: string, toDay: string, recipeId: string) => Promise<void>;
+  onOpenRecipe: (recipeId: string) => void;
 }
 
 interface DragPayload {
@@ -27,7 +28,7 @@ interface PlannedMeal {
   recipe: Recipe;
 }
 
-const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, householdSize, onUpdatePlan, onMoveRecipe }) => {
+const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, householdSize, onUpdatePlan, onMoveRecipe, onOpenRecipe }) => {
   const { t, dayName } = useLanguage();
   const [activeDayForAdd, setActiveDayForAdd] = useState<string | null>(null);
   const [moveRecipe, setMoveRecipe] = useState<{ day: string; recipeId: string } | null>(null);
@@ -240,6 +241,16 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, 
                     {dayRecipes.map((recipe, index) => (
                       <div
                         key={`${day}-${recipe.id}-${index}`}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={t('openRecipe', { title: recipe.title })}
+                        onClick={() => onOpenRecipe(recipe.id)}
+                        onKeyDown={event => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            onOpenRecipe(recipe.id);
+                          }
+                        }}
                         draggable
                         onDragStart={event => handleDragStart(event, day, recipe.id)}
                         onDragEnd={() => setDragTargetDay(null)}
@@ -250,8 +261,8 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, 
                           <div className="absolute inset-0 bg-gradient-to-b from-black/10 to-transparent" />
                           <div className="absolute top-2 left-2 hidden md:flex h-8 w-8 rounded-full bg-white/85 items-center justify-center cursor-grab"><GripVertical size={15} /></div>
                           <div className="absolute top-2 right-2 flex gap-1">
-                            <button onClick={() => setMoveRecipe({ day, recipeId: recipe.id })} className="h-9 w-9 rounded-full bg-white/90 grid place-items-center text-[#2D2A26] active:scale-90" aria-label={t('moveRecipe', { title: recipe.title })}><ArrowRightLeft size={15} /></button>
-                            <button onClick={() => removeRecipeFromDay(day, recipe.id)} className="h-9 w-9 rounded-full bg-white/90 grid place-items-center text-[#8B4333] active:scale-90" aria-label={t('removeRecipeFromDay', { title: recipe.title, day: dayName(day) })}><X size={16} /></button>
+                            <button onClick={event => { event.stopPropagation(); setMoveRecipe({ day, recipeId: recipe.id }); }} className="h-9 w-9 rounded-full bg-white/90 grid place-items-center text-[#2D2A26] active:scale-90" aria-label={t('moveRecipe', { title: recipe.title })}><ArrowRightLeft size={15} /></button>
+                            <button onClick={event => { event.stopPropagation(); removeRecipeFromDay(day, recipe.id); }} className="h-9 w-9 rounded-full bg-white/90 grid place-items-center text-[#8B4333] active:scale-90" aria-label={t('removeRecipeFromDay', { title: recipe.title, day: dayName(day) })}><X size={16} /></button>
                           </div>
                         </div>
                         <h3 className="planner-recipe-title p-3 text-[#2D2A26] font-semibold text-sm leading-tight">{recipe.title}</h3>

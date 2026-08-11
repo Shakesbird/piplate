@@ -80,7 +80,7 @@ test('changelog stays minimal and readable', async ({ page }) => {
   const changelog = page.getByRole('dialog', { name: 'Changelog' });
   await expect(changelog).toBeVisible();
   await expect(changelog.getByRole('heading', { name: 'Changelog' })).toBeVisible();
-  await expect(changelog.locator('[data-changelog-line]')).toHaveCount(2);
+  await expect(changelog.locator('[data-changelog-line]')).toHaveCount(1);
   await expect(changelog.getByText(/appears once|erscheint einmal|v1\.3\.0/i)).toHaveCount(0);
   await expect(changelog.getByRole('button', { name: /got it|verstanden/i })).toBeVisible();
   await expectNoHorizontalOverflow(page);
@@ -451,6 +451,24 @@ test('planner lets people choose which meals are sent to Bring', async ({ page }
   ).__PIPLATE_LAST_BRING_IMPORT__?.recipe.items.map(item => item.itemId));
   expect(itemIds).toContain('Potato Gnocchi');
   expect(itemIds).not.toContain('Large Tortillas');
+  await expectNoHorizontalOverflow(page);
+});
+
+test('planned meals open their full recipe without changing the plan', async ({ page }) => {
+  await openPlanner(page);
+  const todaySection = page.locator('[data-planner-day]').first();
+  await todaySection.getByRole('button', { name: /add recipe to|rezept zu.*hinzuf/i }).click();
+  await todaySection.getByRole('button', { name: /gnocci/i }).click();
+
+  const plannedRecipe = todaySection.getByRole('button', { name: /open .*gnocci|gnocci.*öffnen/i });
+  await plannedRecipe.click();
+  const recipeDialog = page.getByRole('dialog', { name: /gnocci/i });
+  await expect(recipeDialog).toBeVisible();
+  await expect(recipeDialog.getByText(/potato gnocchi/i)).toBeVisible();
+  await recipeDialog.getByRole('button', { name: /close recipe|rezept schließen/i }).click();
+
+  await expect(recipeDialog).toBeHidden();
+  await expect(todaySection.getByRole('heading', { name: /gnocci/i })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
 

@@ -1,16 +1,14 @@
 export const CURRENT_RELEASE = {
-  id: '2026-08-11-planner-move-menu-followup',
-  version: '1.8.1',
+  id: '2026-08-11-open-planned-recipes',
+  version: '1.9.0',
   en: {
     lines: [
-      'Choose which planned meals to send to Bring.',
-      'The move-meal menu now stays above the navigation bar so every day can be tapped.',
+      'Tap a meal in the weekly planner to open its full recipe.',
     ],
   },
   de: {
     lines: [
-      'Wähle aus, welche geplanten Gerichte du an Bring übertragen möchtest.',
-      'Das Verschieben-Menü bleibt jetzt über der Navigation, sodass sich jeder Tag antippen lässt.',
+      'Tippe im Wochenplan auf ein Gericht, um das vollständige Rezept zu öffnen.',
     ],
   },
 } as const;

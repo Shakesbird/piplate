@@ -445,6 +445,7 @@ const App: React.FC = () => {
               householdSize={householdSize}
               onUpdatePlan={updateWeeklyPlan}
               onMoveRecipe={moveRecipeBetweenDays}
+              onOpenRecipe={handleOpenRecipe}
             />
           )}
           {view === 'SETTINGS' && renderSettings()}
