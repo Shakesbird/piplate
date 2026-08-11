@@ -20,6 +20,16 @@ interface DishModalProps {
   onDelete: (id: string) => void;
 }
 
+const INGREDIENT_AMOUNT_PATTERN = /^((?:\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:[.,]\d+)?|[¼½¾⅓⅔⅛⅜⅝⅞])(?:\s*(?:mg|kg|g|ml|cl|dl|l|el|tl|stück|stk\.?|dose[n]?|packung(?:en)?|päckchen|bund|prise[n]?|tasse[n]?|cups?|tbsp|tsp|oz|lbs?|can(?:s)?))?)\s+(.+)$/i;
+
+const splitIngredient = (rawIngredient: string) => {
+  const ingredient = rawIngredient.trim().replace(/\s+/g, ' ');
+  const match = ingredient.match(INGREDIENT_AMOUNT_PATTERN);
+  return match
+    ? { amount: match[1], name: match[2] }
+    : { amount: '', name: ingredient };
+};
+
 const compressImage = (file: File): Promise<string> => new Promise((resolve, reject) => {
   const reader = new FileReader();
   reader.readAsDataURL(file);
@@ -273,9 +283,20 @@ const DishModal: React.FC<DishModalProps> = ({ recipe, isOpen, onClose, onSave, 
                 </div>
               ) : (
                 <ul className="space-y-4">
-                  {(formData.ingredients || []).map((ingredient: string, index: number) => (
-                    <li key={index} className="flex items-start gap-3 text-[#5F584F] leading-relaxed"><span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[#D95D39]" />{ingredient}</li>
-                  ))}
+                  {(formData.ingredients || []).map((ingredient: string, index: number) => {
+                    const { amount, name } = splitIngredient(ingredient);
+                    return (
+                      <li
+                        key={index}
+                        data-ingredient-row
+                        className="items-start text-[#5F584F] leading-relaxed"
+                        style={{ display: 'grid', gridTemplateColumns: '5.25rem minmax(0, 1fr)', columnGap: '1rem' }}
+                      >
+                        <span data-ingredient-amount className="text-left font-semibold tabular-nums text-[#2D2A26]">{amount || '\u00a0'}</span>
+                        <span data-ingredient-name className="min-w-0 break-words">{name}</span>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>

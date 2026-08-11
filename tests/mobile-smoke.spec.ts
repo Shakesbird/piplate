@@ -465,6 +465,25 @@ test('planned meals open their full recipe without changing the plan', async ({ 
   const recipeDialog = page.getByRole('dialog', { name: /gnocci/i });
   await expect(recipeDialog).toBeVisible();
   await expect(recipeDialog.getByText(/potato gnocchi/i)).toBeVisible();
+  const ingredientRows = recipeDialog.locator('[data-ingredient-row]');
+  await expect(ingredientRows).toHaveCount(6);
+  await expect(ingredientRows.locator('[data-ingredient-amount]')).toHaveText(['500g', '300g', '1', '2', '1 can', '\u00a0']);
+  await expect(ingredientRows.locator('[data-ingredient-name]')).toHaveText([
+    'Potato Gnocchi',
+    'Beef Tips',
+    'Onion',
+    'Carrots',
+    'Tomato Sauce',
+    'Fresh Thyme',
+  ]);
+  const ingredientColumns = await ingredientRows.evaluateAll(rows => rows.map(row => {
+    const amount = row.querySelector<HTMLElement>('[data-ingredient-amount]')!.getBoundingClientRect();
+    const name = row.querySelector<HTMLElement>('[data-ingredient-name]')!.getBoundingClientRect();
+    return { amountLeft: amount.left, amountRight: amount.right, nameLeft: name.left };
+  }));
+  expect(Math.max(...ingredientColumns.map(column => column.amountLeft)) - Math.min(...ingredientColumns.map(column => column.amountLeft))).toBeLessThanOrEqual(1);
+  expect(Math.max(...ingredientColumns.map(column => column.nameLeft)) - Math.min(...ingredientColumns.map(column => column.nameLeft))).toBeLessThanOrEqual(1);
+  expect(ingredientColumns.every(column => column.amountRight < column.nameLeft)).toBe(true);
   await recipeDialog.getByRole('button', { name: /close recipe|rezept schließen/i }).click();
 
   await expect(recipeDialog).toBeHidden();
@@ -619,7 +638,10 @@ test('planner shows complete recipe names without meal quantities', async ({ pag
 
   const todaySection = page.locator('[data-planner-day]').first();
   await todaySection.getByRole('button', { name: /add recipe to|rezept zu.*hinzuf/i }).click();
-  await todaySection.getByRole('button', { name: longTitle }).click();
+  const longRecipeChoice = todaySection.getByRole('button', { name: longTitle });
+  await longRecipeChoice.scrollIntoViewIfNeeded();
+  await expect(longRecipeChoice).toBeVisible();
+  await longRecipeChoice.click();
 
   const plannerTitle = todaySection.getByRole('heading', { name: longTitle });
   await expect(plannerTitle).toBeVisible();

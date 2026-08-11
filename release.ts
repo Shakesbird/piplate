@@ -1,14 +1,14 @@
 export const CURRENT_RELEASE = {
-  id: '2026-08-11-open-planned-recipes',
-  version: '1.9.0',
+  id: '2026-08-11-aligned-ingredients',
+  version: '1.9.1',
   en: {
     lines: [
-      'Tap a meal in the weekly planner to open its full recipe.',
+      'Ingredient amounts and names are now aligned in clear columns.',
     ],
   },
   de: {
     lines: [
-      'Tippe im Wochenplan auf ein Gericht, um das vollständige Rezept zu öffnen.',
+      'Mengen und Zutaten stehen jetzt übersichtlich in ausgerichteten Spalten.',
     ],
   },
 } as const;
