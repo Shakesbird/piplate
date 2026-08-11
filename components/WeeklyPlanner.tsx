@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowRightLeft, CalendarDays, Check, GripVertical, Plus, ShoppingCart, X } from 'lucide-react';
 import { DEFAULT_RECIPE_IMAGE, getRecipeImageSource, Recipe, WeeklyPlan } from '../types';
 import { useLanguage } from '../i18n';
@@ -20,6 +21,12 @@ interface DragPayload {
 
 const BRING_LINK_REFRESH_MS = 8 * 60 * 1000;
 
+interface PlannedMeal {
+  key: string;
+  day: string;
+  recipe: Recipe;
+}
+
 const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, householdSize, onUpdatePlan, onMoveRecipe }) => {
   const { t, dayName } = useLanguage();
   const [activeDayForAdd, setActiveDayForAdd] = useState<string | null>(null);
@@ -28,22 +35,39 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, 
   const [bringStatus, setBringStatus] = useState<'idle' | 'preparing' | 'opened' | 'sign-in-required' | 'not-configured' | 'error'>('idle');
   const [bringLink, setBringLink] = useState<string | null>(null);
   const [bringLinkRevision, setBringLinkRevision] = useState(0);
+  const [isBringPickerOpen, setIsBringPickerOpen] = useState(false);
+  const [selectedMealKeys, setSelectedMealKeys] = useState<Set<string>>(() => new Set());
 
   const getRecipe = (id: string) => recipes.find(recipe => recipe.id === id);
-  const plannerIngredients = useMemo(
-    () => collectPlannerIngredients(recipes, plan, dayOrder, householdSize),
-    [recipes, plan, dayOrder, householdSize],
+  const plannedMeals = useMemo<PlannedMeal[]>(
+    () => dayOrder.flatMap(day => (plan[day] || []).flatMap((recipeId, index) => {
+      const recipe = recipes.find(candidate => candidate.id === recipeId);
+      return recipe ? [{ key: `${day}:${index}:${recipeId}`, day, recipe }] : [];
+    })),
+    [recipes, plan, dayOrder],
   );
-  const plannerIngredientsKey = useMemo(
-    () => JSON.stringify(plannerIngredients),
-    [plannerIngredients],
+  const selectedPlan = useMemo<WeeklyPlan>(() => {
+    const nextPlan: WeeklyPlan = {};
+    plannedMeals.forEach(meal => {
+      if (!selectedMealKeys.has(meal.key)) return;
+      nextPlan[meal.day] = [...(nextPlan[meal.day] || []), meal.recipe.id];
+    });
+    return nextPlan;
+  }, [plannedMeals, selectedMealKeys]);
+  const selectedIngredients = useMemo(
+    () => collectPlannerIngredients(recipes, selectedPlan, dayOrder, householdSize),
+    [recipes, selectedPlan, dayOrder, householdSize],
+  );
+  const selectedIngredientsKey = useMemo(
+    () => JSON.stringify(selectedIngredients),
+    [selectedIngredients],
   );
   const plannerShoppingTitle = t('plannerShoppingTitle');
 
   useEffect(() => {
     let cancelled = false;
     let refreshTimer: number | undefined;
-    if (plannerIngredients.length === 0) {
+    if (!isBringPickerOpen || selectedIngredients.length === 0) {
       setBringLink(null);
       setBringStatus('idle');
       return () => { cancelled = true; };
@@ -51,7 +75,7 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, 
 
     setBringLink(null);
     setBringStatus('preparing');
-    void preparePlannerIngredientsForBring(plannerShoppingTitle, plannerIngredients)
+    void preparePlannerIngredientsForBring(plannerShoppingTitle, selectedIngredients)
       .then(link => {
         if (cancelled) return;
         setBringLink(link);
@@ -78,12 +102,37 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, 
       cancelled = true;
       if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
     };
-  }, [plannerIngredientsKey, plannerShoppingTitle, bringLinkRevision]);
+  }, [isBringPickerOpen, selectedIngredientsKey, plannerShoppingTitle, bringLinkRevision]);
+
+  useEffect(() => {
+    if (!moveRecipe && !isBringPickerOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [moveRecipe, isBringPickerOpen]);
 
   const handleBringLinkClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (import.meta.env.DEV && window.__PIPLATE_BRING_TEST__) event.preventDefault();
     setBringStatus('opened');
+    setIsBringPickerOpen(false);
     window.setTimeout(() => setBringStatus('idle'), 5000);
+  };
+
+  const openBringPicker = () => {
+    setMoveRecipe(null);
+    setSelectedMealKeys(new Set());
+    setBringLink(null);
+    setBringStatus('idle');
+    setIsBringPickerOpen(true);
+  };
+
+  const toggleMealForBring = (key: string) => {
+    setSelectedMealKeys(current => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
   };
 
   const addRecipeToDay = (day: string, recipeId: string) => {
@@ -126,40 +175,26 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, 
       <div data-testid="planner-header" className="planner-header">
         <h1 className="display-title min-w-0">{t('weeklyPlanner')}</h1>
         <div className="planner-actions">
-          {bringLink ? (
-            <a
-              href={bringLink}
-              onClick={handleBringLinkClick}
-              rel="external"
-              data-bring-status={bringStatus}
-              className="bring-compact active:scale-95 transition"
-              aria-label={t('sendWeekToBring')}
-            >
-              {bringStatus === 'opened' ? <Check size={16} /> : <ShoppingCart size={16} />}
-              <span>Bring</span>
-            </a>
-          ) : (
-            <button
-              onClick={() => setBringLinkRevision(revision => revision + 1)}
-              disabled={plannerIngredients.length === 0 || bringStatus === 'preparing' || bringStatus === 'sign-in-required' || bringStatus === 'not-configured'}
-              data-bring-status={bringStatus}
-              className="bring-compact active:scale-95 transition disabled:opacity-40"
-              aria-label={t('sendWeekToBring')}
-            >
-              <ShoppingCart size={16} />
-              <span>{bringStatus === 'preparing' ? 'Bring…' : 'Bring'}</span>
-            </button>
-          )}
+          <button
+            onClick={openBringPicker}
+            disabled={plannedMeals.length === 0}
+            data-bring-status={bringStatus}
+            className="bring-compact active:scale-95 transition disabled:opacity-40"
+            aria-label={t('sendWeekToBring')}
+          >
+            {bringStatus === 'opened' ? <Check size={16} /> : <ShoppingCart size={16} />}
+            <span>Bring</span>
+          </button>
         </div>
       </div>
 
-      {bringStatus === 'error' && (
+      {!isBringPickerOpen && bringStatus === 'error' && (
         <p className="mt-3 text-sm font-semibold text-[#9E4938]" role="alert">{t('bringShareError')}</p>
       )}
-      {bringStatus === 'sign-in-required' && (
+      {!isBringPickerOpen && bringStatus === 'sign-in-required' && (
         <p className="mt-3 text-sm font-semibold text-[#9E4938]" role="alert">{t('bringSignInRequired')}</p>
       )}
-      {bringStatus === 'not-configured' && (
+      {!isBringPickerOpen && bringStatus === 'not-configured' && (
         <p className="mt-3 text-sm font-semibold text-[#9E4938]" role="alert">{t('bringNotConfigured')}</p>
       )}
 
@@ -250,21 +285,82 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, 
         })}
       </div>
 
-      {moveRecipe && (
-        <div className="fixed inset-0 z-50 bg-black/35 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setMoveRecipe(null)}>
-          <div className="w-full sm:max-w-md rounded-t-[2rem] sm:rounded-[2rem] bg-[#FFFDF8] p-5 safe-bottom shadow-2xl" onClick={event => event.stopPropagation()}>
+      {moveRecipe && createPortal((
+        <div className="fixed inset-0 z-50 bg-black/35 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setMoveRecipe(null)} role="dialog" aria-modal="true" aria-labelledby="move-meal-title">
+          <div className="flex max-h-[calc(100dvh-env(safe-area-inset-top))] w-full flex-col rounded-t-[2rem] bg-[#FFFDF8] p-5 safe-bottom shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:max-w-md sm:rounded-[2rem]" onClick={event => event.stopPropagation()}>
             <div className="flex items-center justify-between">
-              <div><p className="eyebrow">{t('moveMeal')}</p><h3 className="font-display text-2xl mt-1">{t('chooseAnotherDay')}</h3></div>
+              <div><p className="eyebrow">{t('moveMeal')}</p><h3 id="move-meal-title" className="font-display text-2xl mt-1">{t('chooseAnotherDay')}</h3></div>
               <button onClick={() => setMoveRecipe(null)} className="touch-button bg-[#EEE8DD]" aria-label={t('closeMoveMenu')}><X size={19} /></button>
             </div>
-            <div className="mt-5 grid grid-cols-2 gap-2">
+            <div className="mt-5 min-h-0 overflow-y-auto overscroll-contain grid grid-cols-2 gap-2">
               {dayOrder.filter(day => day !== moveRecipe.day).map(day => (
-                <button key={day} onClick={() => void handleTouchMove(day)} className="min-h-12 rounded-2xl bg-[#F2ECE3] px-4 text-left font-semibold active:bg-[#D95D39] active:text-white">{dayName(day)}</button>
+                <button key={day} data-move-day={day} onClick={() => void handleTouchMove(day)} className="min-h-12 rounded-2xl bg-[#F2ECE3] px-4 text-left font-semibold active:bg-[#D95D39] active:text-white">{dayName(day)}</button>
               ))}
             </div>
           </div>
         </div>
-      )}
+      ), document.body)}
+
+      {isBringPickerOpen && createPortal((
+        <div className="fixed inset-0 z-[100] flex max-w-full items-end justify-center overflow-x-hidden bg-black/35 p-0 backdrop-blur-sm sm:items-center sm:p-4" style={{ zIndex: 100 }} onClick={() => setIsBringPickerOpen(false)} role="dialog" aria-modal="true" aria-labelledby="bring-picker-title">
+          <div className="flex max-h-[calc(100dvh-env(safe-area-inset-top))] w-full min-w-0 max-w-full flex-col overflow-hidden rounded-t-[2rem] bg-[#FFFDF8] shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:max-w-lg sm:rounded-[2rem]" onClick={event => event.stopPropagation()}>
+            <div className="flex items-center gap-3 border-b border-[#EEE8DD] px-5 py-4">
+              <div className="min-w-0 flex-1">
+                <p className="eyebrow">Bring</p>
+                <h2 id="bring-picker-title" className="font-display text-2xl">{t('chooseMealsForBring')}</h2>
+              </div>
+              <button onClick={() => setIsBringPickerOpen(false)} className="touch-button bg-[#EEE8DD]" aria-label={t('closeBringPicker')}><X size={19} /></button>
+            </div>
+
+            <p className="px-5 pt-4 text-sm text-[#756E64]">{t('chooseMealsForBringHint')}</p>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+              <div className="space-y-2">
+                {plannedMeals.map(meal => {
+                  const selected = selectedMealKeys.has(meal.key);
+                  return (
+                    <button
+                      key={meal.key}
+                      type="button"
+                      role="checkbox"
+                      aria-checked={selected}
+                      onClick={() => toggleMealForBring(meal.key)}
+                      className={`flex min-h-[64px] w-full items-center gap-3 rounded-2xl border p-2 text-left transition ${selected ? 'border-[#526647] bg-[#E8EEDF]' : 'border-[#E5DED3] bg-[#F7F3EB]'}`}
+                    >
+                      <img src={getRecipeImageSource(meal.recipe.imageUri)} onError={event => { event.currentTarget.src = DEFAULT_RECIPE_IMAGE; }} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" style={{ width: '3rem', maxWidth: '3rem', height: '3rem' }} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-xs font-bold uppercase tracking-[0.08em] text-[#756E64]">{dayName(meal.day)}</span>
+                        <span className="planner-recipe-title block font-semibold">{meal.recipe.title}</span>
+                      </span>
+                      <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border ${selected ? 'border-[#526647] bg-[#526647] text-white' : 'border-[#BDB5A9] bg-white text-transparent'}`}><Check size={16} /></span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="border-t border-[#EEE8DD] px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+              {bringStatus === 'error' && <p className="mb-3 text-sm font-semibold text-[#9E4938]" role="alert">{t('bringShareError')}</p>}
+              {bringStatus === 'sign-in-required' && <p className="mb-3 text-sm font-semibold text-[#9E4938]" role="alert">{t('bringSignInRequired')}</p>}
+              {bringStatus === 'not-configured' && <p className="mb-3 text-sm font-semibold text-[#9E4938]" role="alert">{t('bringNotConfigured')}</p>}
+              {bringLink ? (
+                <a href={bringLink} onClick={handleBringLinkClick} rel="external" data-bring-status={bringStatus} className="flex min-h-12 w-full min-w-0 max-w-full items-center justify-center gap-2 overflow-hidden rounded-2xl bg-[#526647] px-4 font-semibold text-white active:scale-[0.98]">
+                  <ShoppingCart size={18} />{t('sendSelectedToBring', { count: selectedMealKeys.size })}
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setBringLinkRevision(revision => revision + 1)}
+                  disabled={selectedMealKeys.size === 0 || bringStatus === 'preparing' || bringStatus === 'sign-in-required' || bringStatus === 'not-configured'}
+                  data-bring-status={bringStatus}
+                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#526647] px-4 font-semibold text-white disabled:opacity-40"
+                >
+                  <ShoppingCart size={18} />{bringStatus === 'preparing' ? t('preparingBring') : t('sendSelectedToBring', { count: selectedMealKeys.size })}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      ), document.body)}
     </div>
   );
 };

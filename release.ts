@@ -1,14 +1,16 @@
 export const CURRENT_RELEASE = {
-  id: '2026-07-29-mobile-back-navigation',
-  version: '1.7.1',
+  id: '2026-08-11-planner-bring-selection',
+  version: '1.8.0',
   en: {
     lines: [
-      'Android’s back button and iPhone’s swipe-back gesture now return to the previous PiPlate page.',
+      'Choose which planned meals to send to Bring.',
+      'All days are now reachable when moving a meal on small screens.',
     ],
   },
   de: {
     lines: [
-      'Die Android-Zurück-Taste und die iPhone-Zurück-Wischgeste führen jetzt zur vorherigen PiPlate-Seite.',
+      'Wähle aus, welche geplanten Gerichte du an Bring übertragen möchtest.',
+      'Beim Verschieben eines Gerichts sind jetzt auch auf kleinen Bildschirmen alle Tage erreichbar.',
     ],
   },
 } as const;

@@ -23,6 +23,7 @@ const expectNoHorizontalOverflow = async (page: Page) => {
         const rect = element.getBoundingClientRect();
         return rect.right > window.innerWidth + 1 || rect.left < -1;
       })
+      .sort((left, right) => right.getBoundingClientRect().right - left.getBoundingClientRect().right)
       .slice(0, 8)
       .map(element => ({
         element: element.tagName.toLowerCase(),
@@ -50,6 +51,13 @@ const openSettings = async (page: Page) => {
   await expect(page.getByRole('heading', { name: /settings|einstellungen/i })).toBeVisible();
 };
 
+const openBringPicker = async (page: Page) => {
+  await page.getByRole('button', { name: /open in bring|in bring öffnen/i }).click();
+  const picker = page.getByRole('dialog', { name: /choose meals for bring|gerichte für bring auswählen/i });
+  await expect(picker).toBeVisible();
+  return picker;
+};
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     const testWindow = window as Window & {
@@ -72,7 +80,7 @@ test('changelog stays minimal and readable', async ({ page }) => {
   const changelog = page.getByRole('dialog', { name: 'Changelog' });
   await expect(changelog).toBeVisible();
   await expect(changelog.getByRole('heading', { name: 'Changelog' })).toBeVisible();
-  await expect(changelog.locator('[data-changelog-line]')).toHaveCount(1);
+  await expect(changelog.locator('[data-changelog-line]')).toHaveCount(2);
   await expect(changelog.getByText(/appears once|erscheint einmal|v1\.3\.0/i)).toHaveCount(0);
   await expect(changelog.getByRole('button', { name: /got it|verstanden/i })).toBeVisible();
   await expectNoHorizontalOverflow(page);
@@ -388,10 +396,14 @@ test('planner starts with today and keeps planned meals after reload', async ({ 
   await todaySection.getByRole('button', { name: /gnocci/i }).click();
   await expect(todaySection.getByRole('heading', { name: /gnocci/i })).toBeVisible();
 
-  const bringLink = page.getByRole('link', { name: /open in bring|in bring öffnen/i });
+  const bringPicker = await openBringPicker(page);
+  const bringMeal = bringPicker.getByRole('checkbox', { name: /gnocci/i });
+  await expect(bringMeal).toHaveAttribute('aria-checked', 'false');
+  await bringMeal.click();
+  const bringLink = bringPicker.getByRole('link', { name: /send selected|auswahl übertragen/i });
   await expect(bringLink).toHaveAttribute('href', /api\.getbring\.com\/rest\/bringrecipes\/deeplink\?/);
   await bringLink.click();
-  await expect(bringLink).toHaveAttribute('data-bring-status', 'opened');
+  await expect(bringPicker).toBeHidden();
   const bringImport = await page.evaluate(() => (
     window as Window & {
       __PIPLATE_LAST_BRING_IMPORT__?: {
@@ -412,6 +424,54 @@ test('planner starts with today and keeps planned meals after reload', async ({ 
   const reloadedTodaySection = page.locator('[data-planner-day]').first();
   await expect(reloadedTodaySection).toHaveAttribute('data-planner-day', today);
   await expect(reloadedTodaySection.getByRole('heading', { name: /gnocci/i })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+});
+
+test('planner lets people choose which meals are sent to Bring', async ({ page }) => {
+  await openPlanner(page);
+  const todaySection = page.locator('[data-planner-day]').first();
+  await todaySection.getByRole('button', { name: /add recipe to|rezept zu.*hinzuf/i }).click();
+  await todaySection.getByRole('button', { name: /gnocci/i }).click();
+  await todaySection.getByRole('button', { name: /add recipe to|rezept zu.*hinzuf/i }).click();
+  await todaySection.getByRole('button', { name: 'Wrap', exact: true }).click();
+
+  const bringPicker = await openBringPicker(page);
+  const choices = bringPicker.getByRole('checkbox');
+  await expect(choices).toHaveCount(2);
+  await expect(choices.nth(0)).toHaveAttribute('aria-checked', 'false');
+  await expect(choices.nth(1)).toHaveAttribute('aria-checked', 'false');
+  await expect(bringPicker.getByRole('button', { name: /send selected|auswahl übertragen/i })).toBeDisabled();
+
+  await bringPicker.getByRole('checkbox', { name: /gnocci/i }).click();
+  await expect(bringPicker.getByRole('link', { name: /send selected|auswahl übertragen/i })).toBeVisible();
+  const itemIds = await page.evaluate(() => (
+    window as Window & {
+      __PIPLATE_LAST_BRING_IMPORT__?: { recipe: { items: Array<{ itemId: string }> } };
+    }
+  ).__PIPLATE_LAST_BRING_IMPORT__?.recipe.items.map(item => item.itemId));
+  expect(itemIds).toContain('Potato Gnocchi');
+  expect(itemIds).not.toContain('Large Tortillas');
+  await expectNoHorizontalOverflow(page);
+});
+
+test('move-meal menu keeps every destination day reachable on mobile', async ({ page }) => {
+  await openPlanner(page);
+  const todaySection = page.locator('[data-planner-day]').first();
+  await todaySection.getByRole('button', { name: /add recipe to|rezept zu.*hinzuf/i }).click();
+  await todaySection.getByRole('button', { name: /gnocci/i }).click();
+  await todaySection.getByRole('button', { name: /move .*gnocci|gnocci.*anderen tag/i }).click();
+
+  const moveDialog = page.getByRole('dialog', { name: /choose another day|anderen tag auswählen/i });
+  const destinations = moveDialog.locator('[data-move-day]');
+  await expect(destinations).toHaveCount(6);
+  await destinations.last().scrollIntoViewIfNeeded();
+  await expect(destinations.last()).toBeVisible();
+  const dialogGeometry = await moveDialog.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return { top: rect.top, bottom: rect.bottom, viewportHeight: window.innerHeight };
+  });
+  expect(dialogGeometry.top).toBeGreaterThanOrEqual(0);
+  expect(dialogGeometry.bottom).toBeLessThanOrEqual(dialogGeometry.viewportHeight + 1);
   await expectNoHorizontalOverflow(page);
 });
 
@@ -485,7 +545,12 @@ test('household size persists and avoids duplicate Bring quantities for leftover
   await expect(page.getByRole('heading', { name: /settings|einstellungen/i })).toBeVisible();
   await openPlanner(page);
   await expect(page.getByRole('heading', { name: 'Two-day pasta' })).toHaveCount(2);
-  await expect(page.getByRole('link', { name: /open in bring|in bring öffnen/i })).toBeVisible();
+  const bringPicker = await openBringPicker(page);
+  const bringMeals = bringPicker.getByRole('checkbox', { name: 'Two-day pasta', exact: false });
+  await expect(bringMeals).toHaveCount(2);
+  await bringMeals.nth(0).click();
+  await bringMeals.nth(1).click();
+  await expect(bringPicker.getByRole('link', { name: /send selected|auswahl übertragen/i })).toBeVisible();
 
   await expect.poll(() => page.evaluate(() => (
     window as Window & {
@@ -567,11 +632,12 @@ test('Bring preparation can be retried after a temporary Android or iPhone failu
   await todaySection.getByRole('button', { name: /add recipe|rezept zu/i }).click();
   await todaySection.getByRole('button', { name: /gnocci/i }).click();
 
-  await expect(page.getByRole('alert')).toBeVisible();
-  const retryButton = page.getByRole('button', { name: /open in Bring|in Bring/i });
+  const bringPicker = await openBringPicker(page);
+  await bringPicker.getByRole('checkbox', { name: /gnocci/i }).click();
+  await expect(bringPicker.getByRole('alert')).toBeVisible();
+  const retryButton = bringPicker.getByRole('button', { name: /send selected|auswahl übertragen/i });
   await expect(retryButton).toBeEnabled();
   await expect(retryButton).toHaveAttribute('data-bring-status', 'error');
-  await expect(retryButton).toHaveText('Bring');
 
   await page.evaluate(() => {
     const testWindow = window as Window & {
@@ -584,7 +650,7 @@ test('Bring preparation can be retried after a temporary Android or iPhone failu
   });
 
   await retryButton.click();
-  await expect(page.getByRole('link', { name: /open in Bring|in Bring/i })).toHaveAttribute(
+  await expect(bringPicker.getByRole('link', { name: /send selected|auswahl übertragen/i })).toHaveAttribute(
     'href',
     /api\.getbring\.com\/rest\/bringrecipes\/deeplink\?/,
   );
@@ -610,7 +676,9 @@ test('returning from Bring keeps the prepared export usable', async ({ page }) =
   await todaySection.getByRole('button', { name: /add recipe|rezept zu/i }).click();
   await todaySection.getByRole('button', { name: /gnocci/i }).click();
 
-  const bringLink = page.getByRole('link', { name: /open in Bring|in Bring/i });
+  const bringPicker = await openBringPicker(page);
+  await bringPicker.getByRole('checkbox', { name: /gnocci/i }).click();
+  const bringLink = bringPicker.getByRole('link', { name: /send selected|auswahl übertragen/i });
   await expect(bringLink).toHaveAttribute('href', /api\.getbring\.com\/rest\/bringrecipes\/deeplink\?/);
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 
@@ -632,7 +700,9 @@ test('Bring returns to the deployed GitHub Pages app path', async ({ page }) => 
   await todaySection.getByRole('button', { name: /add recipe|rezept zu/i }).click();
   await todaySection.getByRole('button', { name: /gnocci/i }).click();
 
-  await expect(page.getByRole('link', { name: /open in Bring|in Bring/i })).toHaveAttribute(
+  const bringPicker = await openBringPicker(page);
+  await bringPicker.getByRole('checkbox', { name: /gnocci/i }).click();
+  await expect(bringPicker.getByRole('link', { name: /send selected|auswahl übertragen/i })).toHaveAttribute(
     'href',
     /api\.getbring\.com\/rest\/bringrecipes\/deeplink\?/,
   );
