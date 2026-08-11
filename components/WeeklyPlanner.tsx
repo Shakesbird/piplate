@@ -286,13 +286,13 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, 
       </div>
 
       {moveRecipe && createPortal((
-        <div className="fixed inset-0 z-50 bg-black/35 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setMoveRecipe(null)} role="dialog" aria-modal="true" aria-labelledby="move-meal-title">
-          <div className="flex max-h-[calc(100dvh-env(safe-area-inset-top))] w-full flex-col rounded-t-[2rem] bg-[#FFFDF8] p-5 safe-bottom shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:max-w-md sm:rounded-[2rem]" onClick={event => event.stopPropagation()}>
-            <div className="flex items-center justify-between">
+        <div className="fixed inset-0 z-[100] bg-black/35 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" style={{ zIndex: 100 }} onClick={() => setMoveRecipe(null)} role="dialog" aria-modal="true" aria-labelledby="move-meal-title">
+          <div className="flex w-full min-w-0 max-w-full flex-col overflow-hidden rounded-t-[2rem] bg-[#FFFDF8] p-5 safe-bottom shadow-2xl sm:max-w-md sm:rounded-[2rem]" style={{ maxHeight: 'calc(100dvh - env(safe-area-inset-top))' }} onClick={event => event.stopPropagation()}>
+            <div className="flex shrink-0 items-center justify-between">
               <div><p className="eyebrow">{t('moveMeal')}</p><h3 id="move-meal-title" className="font-display text-2xl mt-1">{t('chooseAnotherDay')}</h3></div>
               <button onClick={() => setMoveRecipe(null)} className="touch-button bg-[#EEE8DD]" aria-label={t('closeMoveMenu')}><X size={19} /></button>
             </div>
-            <div className="mt-5 min-h-0 overflow-y-auto overscroll-contain grid grid-cols-2 gap-2">
+            <div className="mt-5 min-h-0 flex-1 overflow-y-auto overscroll-contain grid grid-cols-2 gap-2 pb-1">
               {dayOrder.filter(day => day !== moveRecipe.day).map(day => (
                 <button key={day} data-move-day={day} onClick={() => void handleTouchMove(day)} className="min-h-12 rounded-2xl bg-[#F2ECE3] px-4 text-left font-semibold active:bg-[#D95D39] active:text-white">{dayName(day)}</button>
               ))}
@@ -303,7 +303,7 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, 
 
       {isBringPickerOpen && createPortal((
         <div className="fixed inset-0 z-[100] flex max-w-full items-end justify-center overflow-x-hidden bg-black/35 p-0 backdrop-blur-sm sm:items-center sm:p-4" style={{ zIndex: 100 }} onClick={() => setIsBringPickerOpen(false)} role="dialog" aria-modal="true" aria-labelledby="bring-picker-title">
-          <div className="flex max-h-[calc(100dvh-env(safe-area-inset-top))] w-full min-w-0 max-w-full flex-col overflow-hidden rounded-t-[2rem] bg-[#FFFDF8] shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:max-w-lg sm:rounded-[2rem]" onClick={event => event.stopPropagation()}>
+          <div className="flex w-full min-w-0 max-w-full flex-col overflow-hidden rounded-t-[2rem] bg-[#FFFDF8] shadow-2xl sm:max-w-lg sm:rounded-[2rem]" style={{ maxHeight: 'calc(100dvh - env(safe-area-inset-top))' }} onClick={event => event.stopPropagation()}>
             <div className="flex items-center gap-3 border-b border-[#EEE8DD] px-5 py-4">
               <div className="min-w-0 flex-1">
                 <p className="eyebrow">Bring</p>

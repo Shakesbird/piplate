@@ -464,14 +464,19 @@ test('move-meal menu keeps every destination day reachable on mobile', async ({ 
   const moveDialog = page.getByRole('dialog', { name: /choose another day|anderen tag auswählen/i });
   const destinations = moveDialog.locator('[data-move-day]');
   await expect(destinations).toHaveCount(6);
-  await destinations.last().scrollIntoViewIfNeeded();
-  await expect(destinations.last()).toBeVisible();
+  const lastDestination = destinations.last();
+  const targetDay = await lastDestination.getAttribute('data-move-day');
+  await lastDestination.scrollIntoViewIfNeeded();
+  await expect(lastDestination).toBeVisible();
   const dialogGeometry = await moveDialog.evaluate(element => {
     const rect = element.getBoundingClientRect();
     return { top: rect.top, bottom: rect.bottom, viewportHeight: window.innerHeight };
   });
   expect(dialogGeometry.top).toBeGreaterThanOrEqual(0);
   expect(dialogGeometry.bottom).toBeLessThanOrEqual(dialogGeometry.viewportHeight + 1);
+  await lastDestination.click();
+  await expect(moveDialog).toBeHidden();
+  await expect(page.locator(`[data-planner-day="${targetDay}"]`).getByRole('heading', { name: /gnocci/i })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
 
