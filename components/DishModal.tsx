@@ -64,6 +64,38 @@ const compressImage = (file: File): Promise<string> => new Promise((resolve, rej
   reader.onerror = reject;
 });
 
+function PhotoPrompt({ title, ingredients }: Pick<Recipe, 'title' | 'ingredients'>) {
+  const { t } = useLanguage();
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [copied, setCopied] = useState('');
+  const [manual, setManual] = useState(false);
+  const list = ingredients.map(item => item.trim()).filter(Boolean).join(', ');
+  const prompt = t('promptText', { title: title.trim(), ingredients: list ? list + '.' : '' });
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setCopied(prompt);
+      setManual(false);
+    } catch {
+      field.current?.focus();
+      field.current?.select();
+      setManual(true);
+    }
+  };
+  return (
+    <details className="mt-3 rounded-2xl bg-[#F2ECE3] px-4 text-sm">
+      <summary className="cursor-pointer py-3.5 font-semibold">{t('photoPrompt')}</summary>
+      <textarea ref={field} readOnly aria-label={t('photoPrompt')} value={prompt} rows={4} className="block w-full rounded-xl p-3" />
+      <p className="my-3 text-[#5F584F]">{t('promptHint')}</p>
+      {manual && <p role="status">{t('selectPrompt')}</p>}
+      <div className="flex flex-wrap gap-2 pb-4">
+        <button onClick={copy} className="min-h-11 flex-1 rounded-xl bg-[#2D2A26] px-2 font-semibold text-white">{copied === prompt ? t('copiedPrompt') : t('copyPrompt')}</button>
+        <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" className="grid min-h-11 flex-1 place-items-center rounded-xl bg-white px-2 text-center font-semibold">{t('openChat')}</a>
+      </div>
+    </details>
+  );
+}
+
 const DishModal: React.FC<DishModalProps> = ({ recipe, isOpen, onClose, onSave, onDelete }) => {
   const { t } = useLanguage();
   const [formData, setFormData] = useState<any>({});
@@ -218,7 +250,7 @@ const DishModal: React.FC<DishModalProps> = ({ recipe, isOpen, onClose, onSave, 
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
           <section className="grid min-w-0 lg:grid-cols-[1.08fr_.92fr] border-b border-[#E8E1D6]">
             <div className="relative min-w-0 max-w-full min-h-[260px] sm:min-h-[330px] lg:min-h-[430px] bg-[#E3DCCF] overflow-hidden group">
-              <img src={getRecipeImageSource(formData.imageUri)} onError={event => { event.currentTarget.src = DEFAULT_RECIPE_IMAGE; }} alt={formData.title || 'Recipe'} className="absolute inset-0 block h-full w-full max-w-full object-cover" style={{ width: '100%', maxWidth: '100%' }} decoding="async" />
+              <img src={getRecipeImageSource(formData)} onError={event => { event.currentTarget.src = DEFAULT_RECIPE_IMAGE; }} alt={formData.title || 'Recipe'} className="absolute inset-0 block h-full w-full max-w-full object-cover" style={{ width: '100%', maxWidth: '100%' }} decoding="async" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
               {isEditing && (
                 <>
@@ -240,6 +272,14 @@ const DishModal: React.FC<DishModalProps> = ({ recipe, isOpen, onClose, onSave, 
                 <h1 className="mt-3 font-display text-4xl sm:text-5xl leading-[0.98] text-[#2D2A26]">{formData.title}</h1>
               )}
 
+              {isEditing && formData.title?.trim() && (
+                <>
+                  {(!formData.imageUri || formData.imageUri === DEFAULT_RECIPE_IMAGE) && (
+                    <p className="mt-3 text-sm text-[#526647]">{t('offlineArt')}</p>
+                  )}
+                  <PhotoPrompt title={formData.title} ingredients={formData.ingredients} />
+                </>
+              )}
               <div className="mt-7 grid grid-cols-2 gap-3">
                 <div className="stat-card">
                   <Users size={19} className="text-[#D95D39]" />

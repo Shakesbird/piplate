@@ -264,18 +264,31 @@ test('gallery, planner, and settings remain usable on mobile', async ({ page }) 
       };
     });
     const center = (box: { x: number; width: number }) => box.x + box.width / 2;
-    const expectedColumnGap = (navigationBox.width - 2 * (navigationStyle.border + navigationStyle.padding)) / 3;
+    const inset = navigationStyle.border + navigationStyle.padding;
+    const margins = [
+      recipeBox.x - navigationBox.x,
+      navigationBox.x + navigationBox.width - plannerBox.x - plannerBox.width,
+      ...[recipeBox, plannerBox, addBox].flatMap(box => [
+        box.y - navigationBox.y,
+        navigationBox.y + navigationBox.height - box.y - box.height,
+      ]),
+    ];
     return {
       addToNavigation: Math.abs(center(addBox) - center(navigationBox)),
       tabSymmetry: Math.abs((center(addBox) - center(recipeBox)) - (center(plannerBox) - center(addBox))),
       iconToHighlight: Math.abs(center(recipeIconBox) - center(recipeBox)),
-      equalColumnGap: Math.abs((center(addBox) - center(recipeBox)) - expectedColumnGap),
+      insetError: Math.max(...margins.map(value => Math.abs(value - inset))),
+      gapError: Math.max(
+        Math.abs(addBox.x - recipeBox.x - recipeBox.width - navigationStyle.padding),
+        Math.abs(plannerBox.x - addBox.x - addBox.width - navigationStyle.padding),
+      ),
     };
   })();
   expect(navigationAlignment.addToNavigation).toBeLessThan(1.5);
   expect(navigationAlignment.tabSymmetry).toBeLessThan(1.5);
   expect(navigationAlignment.iconToHighlight).toBeLessThan(1.5);
-  expect(navigationAlignment.equalColumnGap).toBeLessThan(1.5);
+  expect(navigationAlignment.insetError).toBeLessThan(1);
+  expect(navigationAlignment.gapError).toBeLessThan(1);
   await expectNoHorizontalOverflow(page);
 
   await openPlanner(page);
@@ -377,6 +390,58 @@ test('installation guidance matches the mobile browser', async ({ page }, testIn
     await expect(installSettings.getByRole('button', { name: /iPhone instructions|iPhone-Anleitung/i })).toHaveCount(0);
     await expect(installSettings.getByText(/Galaxy S24/i)).toBeVisible();
   }
+});
+
+test('clearing the week requires confirmation and preserves the recipes', async ({ page }) => {
+  await openPlanner(page);
+  const clear = page.getByTestId('planner-header').getByRole('button', { name: /clear weekly plan|wochenplan leeren/i });
+  await expect(clear).toBeDisabled();
+  const days = page.locator('[data-planner-day]');
+  for (const index of [0, 1]) {
+    await days.nth(index).getByRole('button').first().tap();
+    await page.getByRole('dialog').getByRole('button', { name: 'Wrap' }).tap();
+  }
+  await clear.tap();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: /^(cancel|abbrechen)$/i }).tap();
+  await expect(days.getByRole('heading', { name: 'Wrap' })).toHaveCount(2);
+  await clear.tap();
+  await expectNoHorizontalOverflow(page);
+  await dialog.getByRole('button', { name: /clear weekly plan|wochenplan leeren/i }).tap();
+  await expect(dialog).toBeHidden();
+  await expect(clear).toBeDisabled();
+  await page.reload();
+  await expect(days).toHaveCount(7);
+  await expect(days.locator('h3')).toHaveCount(0);
+  await expect(clear).toBeDisabled();
+  await mobileNavigation(page).getByRole('button', { name: /^(recipes|rezepte)$/i }).tap();
+  await expect(page.locator('article')).toHaveCount(10);
+  await expect(page.getByRole('heading', { name: 'Wrap' })).toBeVisible();
+});
+
+test('offline recipe art and photo prompt follow edits and survive reload', async ({ page }) => {
+  await mobileNavigation(page).getByRole('button', { name: /add recipe|rezept hinzufügen/i }).tap();
+  const dialog = page.getByRole('dialog');
+  await page.context().setOffline(true);
+  await dialog.locator('input[name="title"]').fill('Tomatensuppe');
+  await dialog.locator('input[placeholder*="200"]').first().fill('500 g Tomaten');
+  const preview = dialog.locator('img').first();
+  await expect(preview).toHaveAttribute('src', /^data:image\/svg\+xml,.*circle/);
+  await preview.evaluate((img: HTMLImageElement) => img.decode());
+  const art = await preview.getAttribute('src');
+  await dialog.locator('summary').tap();
+  const prompt = dialog.locator('textarea[readonly]');
+  await expect(prompt).toHaveValue(/Tomatensuppe.*500 g Tomaten/);
+  await expect(dialog.getByRole('link', { name: /chatgpt/i })).toHaveAttribute('href', 'https://chatgpt.com/');
+  await dialog.getByRole('button', { name: /prompt kopieren|copy prompt/i }).tap();
+  await expect(dialog.getByText(/kopiert|copied|manuell|manually/i)).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await page.context().setOffline(false);
+  await dialog.getByRole('button', { name: /^(save|speichern)$/i }).tap();
+  const card = page.locator('article').filter({ hasText: 'Tomatensuppe' });
+  await expect(card).toBeVisible();
+  await page.reload();
+  await expect(card.locator('img')).toHaveAttribute('src', art!);
 });
 
 test('gallery day picker has full-width targets and remembers planned days', async ({ page }, testInfo) => {

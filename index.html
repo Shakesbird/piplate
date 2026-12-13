@@ -135,6 +135,7 @@
       }
 
       .planner-header .display-title {
+        font-size: clamp(1.7rem, 8.6vw, 5rem);
         min-width: 0;
       }
 
@@ -213,9 +214,11 @@
         bottom: max(0.75rem, env(safe-area-inset-bottom));
         height: 4.25rem;
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: minmax(0, 1fr) 54px minmax(0, 1fr);
+        grid-template-rows: 1fr;
+        gap: 6px;
         align-items: center;
-        padding: 0.35rem;
+        padding: 6px;
         border: 1px solid rgba(255,255,255,0.75);
         border-radius: 1.5rem;
         background: rgba(255, 253, 248, 0.92);
@@ -224,8 +227,8 @@
       }
 
       .mobile-nav-item {
-        height: 3.4rem;
-        width: calc(100% - 0.35rem);
+        height: 100%;
+        width: 100%;
         min-width: 0;
         justify-self: center;
         display: flex;
@@ -302,15 +305,15 @@
       }
 
       .mobile-add {
-        width: 3.65rem;
-        height: 3.65rem;
+        width: 100%;
+        height: 100%;
         justify-self: center;
         margin-inline: 0;
         padding: 0;
         border: 0;
         display: grid;
         place-items: center;
-        border-radius: 1.2rem;
+        border-radius: 1rem;
         background: #2D2A26;
         color: white;
         box-shadow: 0 10px 24px rgba(45,42,38,0.25);

@@ -1,14 +1,14 @@
 export const CURRENT_RELEASE = {
-  id: '2026-12-13-planner',
-  version: '1.10.0',
+  id: '2026-12-13-recipe-art',
+  version: '1.11.0',
   en: {
     lines: [
-      'Pick a day with larger buttons, see what’s already planned and search recipes in the planner.',
+      'Clear the whole week at once and get automatic illustrations or photo prompts for your recipes.',
     ],
   },
   de: {
     lines: [
-      'Größere Tagesbuttons, Häkchen für geplante Gerichte und eine Rezeptsuche im Wochenplan.',
+      'Leere den Wochenplan auf einmal und nutze automatische Illustrationen oder Fotoprompts für deine Rezepte.',
     ],
   },
 } as const;

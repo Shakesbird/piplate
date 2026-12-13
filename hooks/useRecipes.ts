@@ -221,11 +221,15 @@ export const useRecipes = () => {
   const setWeeklyPlan = async (plan: WeeklyPlan) => {
     try {
       const updatedAt = Date.now();
-      await db.settings.put({ key: 'weeklyPlan', value: plan });
-      await db.settings.put({ key: 'weeklyPlanUpdatedAt', value: updatedAt });
-      await queuePlannerUpsert(plan, updatedAt);
+      await db.transaction('rw', db.settings, db.syncQueue, async () => {
+        await db.settings.put({ key: 'weeklyPlan', value: plan });
+        await db.settings.put({ key: 'weeklyPlanUpdatedAt', value: updatedAt });
+        await queuePlannerUpsert(plan, updatedAt);
+      });
+      return true;
     } catch (e) {
       console.error('Failed to save weekly plan:', e);
+      return false;
     }
   };
 
@@ -308,6 +312,7 @@ export const useRecipes = () => {
     saveRecipe,
     deleteRecipe,
     updateWeeklyPlan,
+    clearWeeklyPlan: () => setWeeklyPlan({}),
     updateHouseholdSize,
     moveRecipeBetweenDays,
   };

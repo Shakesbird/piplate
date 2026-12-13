@@ -53,7 +53,7 @@ const DishCard: React.FC<DishCardProps> = ({ recipe, onClick, onAddToDay, dayOrd
       >
         <div className="recipe-card-image relative overflow-hidden bg-[#DED8CD]">
           <img
-            src={getRecipeImageSource(recipe.imageUri)}
+            src={getRecipeImageSource(recipe)}
             onError={event => { event.currentTarget.src = DEFAULT_RECIPE_IMAGE; }}
             alt=""
             className="block h-full w-full max-w-full object-cover transition duration-700 md:group-hover:scale-[1.04]"

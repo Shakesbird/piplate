@@ -76,6 +76,7 @@ const App: React.FC = () => {
     saveRecipe,
     deleteRecipe,
     updateWeeklyPlan,
+    clearWeeklyPlan,
     updateHouseholdSize,
     moveRecipeBetweenDays,
   } = useRecipes();
@@ -446,6 +447,7 @@ const App: React.FC = () => {
               dayOrder={dayOrder}
               householdSize={householdSize}
               onUpdatePlan={updateWeeklyPlan}
+              onClearPlan={clearWeeklyPlan}
               onMoveRecipe={moveRecipeBetweenDays}
               onOpenRecipe={handleOpenRecipe}
             />

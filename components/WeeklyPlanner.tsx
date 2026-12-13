@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import PlannerPicker from './PlannerPicker';
 import { createPortal } from 'react-dom';
-import { ArrowRightLeft, CalendarDays, Check, GripVertical, Plus, ShoppingCart, X } from 'lucide-react';
+import { ArrowRightLeft, CalendarDays, Check, GripVertical, Plus, ShoppingCart, Trash2, X } from 'lucide-react';
 import { DEFAULT_RECIPE_IMAGE, getRecipeImageSource, Recipe, WeeklyPlan } from '../types';
 import { useLanguage } from '../i18n';
 import { collectPlannerIngredients, preparePlannerIngredientsForBring } from '../services/bringService';
@@ -11,6 +11,7 @@ interface WeeklyPlannerProps {
   plan: WeeklyPlan;
   dayOrder: string[];
   householdSize: number;
+  onClearPlan: () => Promise<boolean>;
   onUpdatePlan: (day: string, recipeIds: string[]) => void;
   onMoveRecipe: (fromDay: string, toDay: string, recipeId: string) => Promise<void>;
   onOpenRecipe: (recipeId: string) => void;
@@ -29,8 +30,9 @@ interface PlannedMeal {
   recipe: Recipe;
 }
 
-const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, householdSize, onUpdatePlan, onMoveRecipe, onOpenRecipe }) => {
+const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, householdSize, onClearPlan, onUpdatePlan, onMoveRecipe, onOpenRecipe }) => {
   const { t, dayName } = useLanguage();
+  const [clearState, setClearState] = useState<'closed' | 'confirm' | 'saving' | 'error'>('closed');
   const [query, setQuery] = useState('');
   const [activeDayForAdd, setActiveDayForAdd] = useState<string | null>(null);
   const [moveRecipe, setMoveRecipe] = useState<{ day: string; recipeId: string } | null>(null);
@@ -188,6 +190,13 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, 
         <h1 className="display-title min-w-0">{t('weeklyPlanner')}</h1>
         <div className="planner-actions">
           <button
+            className="touch-button border border-[#DED8CD] bg-white text-[#914331] disabled:opacity-40"
+            onClick={() => setClearState('confirm')}
+            disabled={plannedMeals.length === 0}
+            aria-label={t('clearPlan')}
+            title={t('clearPlan')}
+          ><Trash2 size={19} /></button>
+          <button
             onClick={openBringPicker}
             disabled={plannedMeals.length === 0}
             data-bring-status={bringStatus}
@@ -199,6 +208,25 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, 
           </button>
         </div>
       </div>
+
+      {clearState !== 'closed' && (
+        <PlannerPicker title={t('clearPlanTitle')} subtitle={t('weeklyPlanner')} closeLabel={t('closeWindow')}
+          onClose={() => setClearState('closed')}>
+          <p className="mb-2 text-[#5F584F]">{t('clearPlanHint')}</p>
+          {clearState === 'error' && <p role="alert" className="text-[#914331]">{t('clearPlanFailed')}</p>}
+          <button className="min-h-12 rounded-2xl bg-[#A43F2B] text-white font-semibold" disabled={clearState === 'saving'}
+            onClick={async () => {
+              setClearState('saving');
+              const saved = await onClearPlan();
+              if (saved) {
+                setSelectedMealKeys(new Set());
+                setBringStatus('idle');
+              }
+              setClearState(saved ? 'closed' : 'error');
+            }}>{t('clearPlan')}</button>
+          <button className="min-h-12 rounded-2xl bg-[#EEE8DD] font-semibold" onClick={() => setClearState('closed')}>{t('cancel')}</button>
+        </PlannerPicker>
+      )}
 
       {!isBringPickerOpen && bringStatus === 'error' && (
         <p className="mt-3 text-sm font-semibold text-[#9E4938]" role="alert">{t('bringShareError')}</p>
@@ -269,7 +297,7 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, 
                         className="relative flex min-w-0 w-[150px] max-w-full sm:w-[180px] md:w-[210px] shrink-0 flex-col rounded-[1.2rem] overflow-hidden bg-white snap-start shadow-sm group"
                       >
                         <div className="relative aspect-[4/3] overflow-hidden bg-[#DDD5C8]">
-                          <img src={getRecipeImageSource(recipe.imageUri)} onError={event => { event.currentTarget.src = DEFAULT_RECIPE_IMAGE; }} alt="" className="block h-full w-full max-w-full object-cover" style={{ width: '100%', maxWidth: '100%' }} loading="lazy" decoding="async" />
+                          <img src={getRecipeImageSource(recipe)} onError={event => { event.currentTarget.src = DEFAULT_RECIPE_IMAGE; }} alt="" className="block h-full w-full max-w-full object-cover" style={{ width: '100%', maxWidth: '100%' }} loading="lazy" decoding="async" />
                           <div className="absolute inset-0 bg-gradient-to-b from-black/10 to-transparent" />
                           <div className="absolute top-2 left-2 hidden md:flex h-8 w-8 rounded-full bg-white/85 items-center justify-center cursor-grab"><GripVertical size={15} /></div>
                           <div className="absolute top-2 right-2 flex gap-1">
@@ -305,7 +333,7 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, 
                     const planned = plan[day]?.includes(recipe.id);
                     return (
                       <button key={recipe.id} disabled={planned} onClick={() => addRecipeToDay(day, recipe.id)} className="min-h-[60px] flex items-center gap-3 rounded-2xl p-2 text-left bg-[#F5F0E7] enabled:md:hover:bg-[#E8DED1] disabled:bg-[#E2E8D7] disabled:text-[#42543B]">
-                        <img src={getRecipeImageSource(recipe.imageUri)} onError={event => { event.currentTarget.src = DEFAULT_RECIPE_IMAGE; }} alt="" className="h-11 w-11 shrink-0 rounded-xl object-cover" loading="lazy" decoding="async" />
+                        <img src={getRecipeImageSource(recipe)} onError={event => { event.currentTarget.src = DEFAULT_RECIPE_IMAGE; }} alt="" className="h-11 w-11 shrink-0 rounded-xl object-cover" loading="lazy" decoding="async" />
                         <span className="planner-recipe-title font-semibold">{recipe.title}</span>
                         {planned && <Check className="ml-auto shrink-0" size={20} aria-label={t('alreadyPlanned')} />}
                       </button>
@@ -362,7 +390,7 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, 
                       onClick={() => toggleMealForBring(meal.key)}
                       className={`flex min-h-[64px] w-full items-center gap-3 rounded-2xl border p-2 text-left transition ${selected ? 'border-[#526647] bg-[#E8EEDF]' : 'border-[#E5DED3] bg-[#F7F3EB]'}`}
                     >
-                      <img src={getRecipeImageSource(meal.recipe.imageUri)} onError={event => { event.currentTarget.src = DEFAULT_RECIPE_IMAGE; }} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" style={{ width: '3rem', maxWidth: '3rem', height: '3rem' }} />
+                      <img src={getRecipeImageSource(meal.recipe)} onError={event => { event.currentTarget.src = DEFAULT_RECIPE_IMAGE; }} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" style={{ width: '3rem', maxWidth: '3rem', height: '3rem' }} />
                       <span className="min-w-0 flex-1">
                         <span className="block text-xs font-bold uppercase tracking-[0.08em] text-[#756E64]">{dayName(meal.day)}</span>
                         <span className="planner-recipe-title block font-semibold">{meal.recipe.title}</span>
