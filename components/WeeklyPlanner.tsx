@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import PlannerPicker from './PlannerPicker';
 import { createPortal } from 'react-dom';
 import { ArrowRightLeft, CalendarDays, Check, GripVertical, Plus, ShoppingCart, X } from 'lucide-react';
 import { DEFAULT_RECIPE_IMAGE, getRecipeImageSource, Recipe, WeeklyPlan } from '../types';
@@ -30,6 +31,7 @@ interface PlannedMeal {
 
 const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, householdSize, onUpdatePlan, onMoveRecipe, onOpenRecipe }) => {
   const { t, dayName } = useLanguage();
+  const [query, setQuery] = useState('');
   const [activeDayForAdd, setActiveDayForAdd] = useState<string | null>(null);
   const [moveRecipe, setMoveRecipe] = useState<{ day: string; recipeId: string } | null>(null);
   const [dragTargetDay, setDragTargetDay] = useState<string | null>(null);
@@ -136,6 +138,15 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, 
     });
   };
 
+  const searchTerm = query.trim().toLowerCase();
+  const matches = searchTerm ? recipes.filter(recipe => recipe.title.toLowerCase().includes(searchTerm)) : recipes;
+
+  const openRecipePicker = (day: string) => {
+    setMoveRecipe(null);
+    setQuery('');
+    setActiveDayForAdd(day);
+  };
+
   const addRecipeToDay = (day: string, recipeId: string) => {
     const current = plan[day] || [];
     if (!current.includes(recipeId)) onUpdatePlan(day, [...current, recipeId]);
@@ -216,25 +227,25 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, 
               className={`relative overflow-hidden rounded-[1.75rem] border bg-white/80 shadow-[0_14px_45px_rgba(47,43,37,0.06)] transition ${isDropTarget ? 'border-[#D95D39] ring-4 ring-[#D95D39]/10' : 'border-[#DED8CD]'}`}
             >
               <div className="min-h-[70px] px-4 md:px-6 flex items-center gap-3 border-b border-[#EEE8DD]">
-                <span className="h-10 w-10 rounded-full grid place-items-center bg-[#F2ECE3] text-sm font-semibold text-[#756E64]">{String(dayIndex + 1).padStart(2, '0')}</span>
+                <span className="h-10 w-10 shrink-0 rounded-full grid place-items-center bg-[#F2ECE3] text-sm font-semibold text-[#756E64]">{String(dayIndex + 1).padStart(2, '0')}</span>
                 <div className="flex-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h2 className="font-display text-xl md:text-2xl text-[#2D2A26]">{dayName(day)}</h2>
                     {dayIndex === 0 && <span className="rounded-full bg-[#E2E8D7] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#526647]">{t('today')}</span>}
                   </div>
                 </div>
                 <button
-                  onClick={() => { setMoveRecipe(null); setActiveDayForAdd(day); }}
-                  className="h-11 w-11 rounded-full bg-[#2D2A26] text-white grid place-items-center shadow-md active:scale-90 transition"
+                  onClick={() => openRecipePicker(day)}
+                  className="touch-button bg-[#2D2A26] text-white grid place-items-center shadow-md active:scale-90 transition"
                   aria-label={t('addRecipeToDay', { day: dayName(day) })}
                 ><Plus size={20} /></button>
               </div>
 
-              <div className={`min-h-[150px] md:min-h-[180px] ${isDropTarget ? 'bg-[#F8EDE6]' : 'bg-[#FAF7F1]'}`}>
+              <div className={isDropTarget ? 'bg-[#F8EDE6]' : 'bg-[#FAF7F1]'}>
                 {dayRecipes.length === 0 ? (
-                  <button onClick={() => setActiveDayForAdd(day)} className="w-full min-h-[150px] md:min-h-[180px] flex flex-col items-center justify-center text-[#AAA195] active:bg-[#F2ECE3]">
+                  <button onClick={() => openRecipePicker(day)} className="w-full min-h-20 md:min-h-24 flex items-center justify-center gap-2 text-[#756E64] active:bg-[#F2ECE3]">
                     <CalendarDays size={26} strokeWidth={1.4} />
-                    <span className="mt-2 text-sm font-medium">{t('planSomething')}</span>
+                    <span className="text-sm font-medium">{t('planSomething')}</span>
                   </button>
                 ) : (
                   <div className="flex gap-3 overflow-x-auto no-scrollbar p-3 md:p-4 snap-x">
@@ -246,6 +257,7 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, 
                         aria-label={t('openRecipe', { title: recipe.title })}
                         onClick={() => onOpenRecipe(recipe.id)}
                         onKeyDown={event => {
+                          if (event.target !== event.currentTarget) return;
                           if (event.key === 'Enter' || event.key === ' ') {
                             event.preventDefault();
                             onOpenRecipe(recipe.id);
@@ -261,8 +273,8 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, 
                           <div className="absolute inset-0 bg-gradient-to-b from-black/10 to-transparent" />
                           <div className="absolute top-2 left-2 hidden md:flex h-8 w-8 rounded-full bg-white/85 items-center justify-center cursor-grab"><GripVertical size={15} /></div>
                           <div className="absolute top-2 right-2 flex gap-1">
-                            <button onClick={event => { event.stopPropagation(); setMoveRecipe({ day, recipeId: recipe.id }); }} className="h-9 w-9 rounded-full bg-white/90 grid place-items-center text-[#2D2A26] active:scale-90" aria-label={t('moveRecipe', { title: recipe.title })}><ArrowRightLeft size={15} /></button>
-                            <button onClick={event => { event.stopPropagation(); removeRecipeFromDay(day, recipe.id); }} className="h-9 w-9 rounded-full bg-white/90 grid place-items-center text-[#8B4333] active:scale-90" aria-label={t('removeRecipeFromDay', { title: recipe.title, day: dayName(day) })}><X size={16} /></button>
+                            <button onClick={event => { event.stopPropagation(); setMoveRecipe({ day, recipeId: recipe.id }); }} className="touch-button bg-white/90 grid place-items-center text-[#2D2A26] active:scale-90" aria-label={t('moveRecipe', { title: recipe.title })}><ArrowRightLeft size={15} /></button>
+                            <button onClick={event => { event.stopPropagation(); removeRecipeFromDay(day, recipe.id); }} className="touch-button bg-white/90 grid place-items-center text-[#8B4333] active:scale-90" aria-label={t('removeRecipeFromDay', { title: recipe.title, day: dayName(day) })}><X size={16} /></button>
                           </div>
                         </div>
                         <h3 className="planner-recipe-title p-3 text-[#2D2A26] font-semibold text-sm leading-tight">{recipe.title}</h3>
@@ -273,23 +285,36 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ recipes, plan, dayOrder, 
               </div>
 
               {isAdding && (
-                <div className="absolute inset-0 z-30 bg-[#FFFDF8]/98 backdrop-blur-xl flex flex-col">
-                  <div className="min-h-[66px] px-4 md:px-6 flex items-center border-b border-[#EEE8DD]">
-                    <div className="flex-1">
-                      <p className="eyebrow">{t('addToDay', { day: dayName(day) })}</p>
-                      <h3 className="font-semibold">{t('chooseRecipe')}</h3>
-                    </div>
-                    <button onClick={() => setActiveDayForAdd(null)} className="touch-button bg-[#EEE8DD]" aria-label={t('closeRecipePicker')}><X size={19} /></button>
-                  </div>
-                  <div className="flex-1 overflow-y-auto p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                    {recipes.map(recipe => (
-                      <button key={recipe.id} onClick={() => addRecipeToDay(day, recipe.id)} className="min-h-[58px] flex items-center gap-3 rounded-2xl p-2 text-left bg-[#F5F0E7] active:bg-[#E8DED1]">
-                        <img src={getRecipeImageSource(recipe.imageUri)} onError={event => { event.currentTarget.src = DEFAULT_RECIPE_IMAGE; }} alt="" className="h-11 w-11 rounded-xl object-cover" loading="lazy" decoding="async" />
-                        <span className="planner-recipe-title font-semibold text-sm">{recipe.title}</span>
+                <PlannerPicker
+                  title={t('chooseRecipe')}
+                  subtitle={t('addToDay', { day: dayName(day) })}
+                  closeLabel={t('closeRecipePicker')}
+                  onClose={() => setActiveDayForAdd(null)}
+                  search={
+                    <input
+                      type="search"
+                      aria-label={t('searchRecipes')}
+                      placeholder={t('searchRecipes')}
+                      value={query}
+                      onChange={event => setQuery(event.target.value)}
+                      className="mb-3 h-12 shrink-0 rounded-2xl border border-[#DED8CD] px-4"
+                    />
+                  }
+                >
+                  {matches.map(recipe => {
+                    const planned = plan[day]?.includes(recipe.id);
+                    return (
+                      <button key={recipe.id} disabled={planned} onClick={() => addRecipeToDay(day, recipe.id)} className="min-h-[60px] flex items-center gap-3 rounded-2xl p-2 text-left bg-[#F5F0E7] enabled:md:hover:bg-[#E8DED1] disabled:bg-[#E2E8D7] disabled:text-[#42543B]">
+                        <img src={getRecipeImageSource(recipe.imageUri)} onError={event => { event.currentTarget.src = DEFAULT_RECIPE_IMAGE; }} alt="" className="h-11 w-11 shrink-0 rounded-xl object-cover" loading="lazy" decoding="async" />
+                        <span className="planner-recipe-title font-semibold">{recipe.title}</span>
+                        {planned && <Check className="ml-auto shrink-0" size={20} aria-label={t('alreadyPlanned')} />}
                       </button>
-                    ))}
-                  </div>
-                </div>
+                    );
+                  })}
+                  {matches.length === 0 && (
+                    <p role="status" className="p-4 text-center">{t('nothingFound')}</p>
+                  )}
+                </PlannerPicker>
               )}
             </section>
           );

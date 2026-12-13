@@ -1,14 +1,14 @@
 export const CURRENT_RELEASE = {
-  id: '2026-08-11-aligned-ingredients',
-  version: '1.9.1',
+  id: '2026-12-13-planner',
+  version: '1.10.0',
   en: {
     lines: [
-      'Ingredient amounts and names are now aligned in clear columns.',
+      'Pick a day with larger buttons, see what’s already planned and search recipes in the planner.',
     ],
   },
   de: {
     lines: [
-      'Mengen und Zutaten stehen jetzt übersichtlich in ausgerichteten Spalten.',
+      'Größere Tagesbuttons, Häkchen für geplante Gerichte und eine Rezeptsuche im Wochenplan.',
     ],
   },
 } as const;

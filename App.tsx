@@ -229,13 +229,13 @@ const App: React.FC = () => {
           <div>
             <h1 className="display-title">{t('galleryTitle')}</h1>
           </div>
-          <div className="hidden sm:flex h-16 w-16 rounded-full bg-[#D95D39] text-white items-center justify-center font-semibold">
+          <div className="hidden sm:flex shrink-0 h-16 w-16 rounded-full bg-[#D95D39] text-white items-center justify-center font-semibold">
             {recipes.length}
           </div>
         </div>
 
         <div className="mt-6 md:mt-8">
-          <label className="relative flex-1 max-w-xl">
+          <label className="relative block max-w-xl">
             <span className="sr-only">{t('searchRecipes')}</span>
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8E887E]" size={20} />
             <input
@@ -248,7 +248,7 @@ const App: React.FC = () => {
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full grid place-items-center text-[#8E887E] active:bg-[#EEE8DD]"
+                className="absolute right-2 top-1/2 -translate-y-1/2 touch-button text-[#756E64] active:bg-[#EEE8DD]"
                 aria-label={t('clearSearch')}
               >
                 <X size={18} />
@@ -263,7 +263,7 @@ const App: React.FC = () => {
           <h2 className="font-semibold text-lg md:text-xl text-[#2D2A26]">
             {searchQuery ? t('searchResults') : t('recipes')}
           </h2>
-          <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-2.5 ml-auto">
             <span className="whitespace-nowrap text-xs sm:text-sm text-[#8E887E]">{t('recipeCount', { count: filteredRecipes.length })}</span>
             <label>
               <span className="sr-only">{t('sortRecipes')}</span>
@@ -295,6 +295,8 @@ const App: React.FC = () => {
               recipe={recipe}
               onClick={() => handleOpenRecipe(recipe.id)}
               onAddToDay={handleAddRecipeToDay}
+              dayOrder={dayOrder}
+              plannedDays={dayOrder.filter(day => weeklyPlan[day]?.includes(recipe.id))}
               prioritizeImage={index < 4}
             />
           ))}

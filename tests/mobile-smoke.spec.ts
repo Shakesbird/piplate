@@ -379,6 +379,64 @@ test('installation guidance matches the mobile browser', async ({ page }, testIn
   }
 });
 
+test('gallery day picker has full-width targets and remembers planned days', async ({ page }, testInfo) => {
+  const iphone = testInfo.project.name === 'iphone-15';
+  if (iphone) await page.addStyleTag({ content: ':root { --picker-top: 59px; --picker-bottom: 34px; }' });
+  const trigger = page.locator('article').filter({ hasText: /gnocci/i }).locator('button');
+  await trigger.press('Enter');
+  const picker = page.getByRole('dialog', { name: /choose a day|tag auswählen/i });
+  await expect(picker).toBeVisible();
+  const days = picker.locator('[data-add-day]');
+  await expect(days).toHaveCount(7);
+  await expect(days.first()).toContainText(/today|heute/i);
+  const boxes = await days.evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()));
+  for (const box of boxes) {
+    expect(box.height).toBeGreaterThanOrEqual(52);
+    expect(box.width).toBeGreaterThan(300);
+    expect(box.top).toBeGreaterThanOrEqual(iphone ? 59 : 0);
+    expect(box.bottom).toBeLessThanOrEqual(page.viewportSize()!.height - (iphone ? 34 : 0));
+  }
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
+  await trigger.tap();
+  const target = await days.last().getAttribute('data-add-day');
+  await days.last().tap();
+  await expect(picker).toBeHidden();
+  await page.reload();
+  await trigger.tap();
+  await expect(days.last()).toBeDisabled();
+  await picker.getByRole('button').first().tap();
+  await openPlanner(page);
+  const meal = page.locator(`[data-planner-day="${target}"]`).getByRole('heading', { name: /gnocci/i });
+  await meal.scrollIntoViewIfNeeded();
+  await expect(meal).toBeInViewport();
+});
+
+test('planner recipe search works with limited keyboard space', async ({ page }) => {
+  await openPlanner(page);
+  const today = page.locator('[data-planner-day]').first();
+  const add = today.getByRole('button', { name: /add recipe to|rezept zu.*hinzuf/i });
+  await add.tap();
+  const picker = page.getByRole('dialog');
+  const search = picker.getByRole('searchbox');
+  await search.tap();
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ ...viewport, height: 410 });
+  await search.fill('zzzzzz');
+  await expect(picker.getByRole('status')).toBeVisible();
+  await search.fill('');
+  await picker.getByRole('button').last().scrollIntoViewIfNeeded();
+  await search.fill('wRaP');
+  await picker.getByRole('button', { name: 'Wrap' }).tap();
+  await expect(picker).toBeHidden();
+  await page.setViewportSize(viewport);
+  await expect(today.getByRole('heading', { name: 'Wrap' })).toBeVisible();
+  await add.tap();
+  await expect(search).toHaveValue('');
+  await expect(picker.getByRole('button', { name: /Wrap/ })).toBeDisabled();
+  await expectNoHorizontalOverflow(page);
+});
+
 test('planner starts with today and keeps planned meals after reload', async ({ page }) => {
   const today = new Intl.DateTimeFormat('en-US', {
     weekday: 'long',

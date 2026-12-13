@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#F7F3EB" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -105,6 +105,26 @@
 
       .touch-button:active {
         transform: scale(0.9);
+      }
+
+      .planner-picker[open] {
+        position: fixed;
+        margin: 0;
+        width: 100%;
+        max-width: none;
+        height: var(--visible-height, 100dvh);
+        max-height: none;
+        background: transparent;
+        color: #2D2A26;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: max(12px, var(--picker-top, env(safe-area-inset-top))) 12px max(12px, var(--picker-bottom, env(safe-area-inset-bottom)));
+        overscroll-behavior: contain;
+      }
+
+      .planner-picker::backdrop {
+        background: rgba(36, 31, 25, 0.48);
       }
 
       .planner-header {
@@ -217,8 +237,8 @@
         border: 0;
         border-radius: 1rem;
         background: transparent;
-        color: #958D80;
-        font-size: 0.58rem;
+        color: #6A6258;
+        font-size: 0.72rem;
         font-weight: 700;
         line-height: 1;
       }
@@ -239,9 +259,9 @@
       }
 
       .recipe-sort {
-        min-height: 2.5rem;
-        max-width: 8.75rem;
-        padding: 0.4rem 1.9rem 0.4rem 0.75rem;
+        min-height: 2.75rem;
+        max-width: 10.5rem;
+        padding: 0.4rem 0.6rem;
         border: 1px solid #DED8CD;
         border-radius: 0.8rem;
         background-color: rgba(255, 255, 255, 0.88);
